@@ -55,9 +55,10 @@ jobs:
         if: steps.merge.outputs.changed == 'true'
         working-directory: seerr
         run: |
-          # Current Dockerfile frontend for COPY --exclude, without editing the Dockerfile.
-          docker build --platform linux/amd64 \
-            --build-arg BUILDKIT_SYNTAX=docker/dockerfile:1 \
+          # Same builder as ci.yml (buildx container driver). The runner's built-in
+          # builder fails COPY --exclude on the dangling @next/swc-*-gnu symlink.
+          docker buildx create --use
+          docker buildx build --platform linux/amd64 \
             --build-arg COMMIT_TAG="$(git rev-parse HEAD)" \
             --build-arg SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)" \
             .
