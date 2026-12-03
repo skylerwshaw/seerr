@@ -1,7 +1,5 @@
 FROM node:22.23.5-alpine3.23@sha256:6868d4695b947ee120bffaa463fecd68cde370d7bfec92955e7c8ac576b4f475 AS base
 ARG SOURCE_DATE_EPOCH
-ARG TARGETPLATFORM
-ENV TARGETPLATFORM=${TARGETPLATFORM:-linux/amd64}
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -22,14 +20,6 @@ FROM base AS build
 
 ARG COMMIT_TAG
 ENV COMMIT_TAG=${COMMIT_TAG}
-
-RUN \
-  case "${TARGETPLATFORM}" in \
-  'linux/arm64') \
-  apk update && \
-  apk add --no-cache python3 make g++ gcc libc6-compat bash \
-  ;; \
-  esac
 
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store CYPRESS_INSTALL_BINARY=0 pnpm install --frozen-lockfile
 
