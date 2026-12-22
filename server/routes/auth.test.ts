@@ -598,6 +598,7 @@ describe('POST /auth/jellyfin/quickconnect/authenticate', () => {
       .send({ secret: 'abc123def456abc123def456' });
 
     assert.strictEqual(res.status, 500);
+    assert.strictEqual(res.body.message, 'Unable to authenticate.');
   });
 });
 
@@ -1025,6 +1026,22 @@ describe('OpenID Connect', () => {
     return response;
   }
 
+  /**
+   * Asserts the callback actually logged in `userId`, not just returned 204.
+   */
+  async function assertSessionUser(
+    response: Awaited<ReturnType<typeof performOidcCallback>>,
+    userId: number
+  ) {
+    const cookies = response.get('Set-Cookie');
+    assert.ok(cookies, 'callback should send the session cookie');
+    const me = await request(app)
+      .get('/auth/me')
+      .set('Cookie', cookies.map((c) => c.split(';')[0]).join('; '));
+    assert.strictEqual(me.status, 200);
+    assert.strictEqual(me.body.id, userId);
+  }
+
   let mockJwks: { keys: object[] };
   let signIdToken: (claims?: Record<string, unknown>) => Promise<string>;
 
@@ -1086,6 +1103,8 @@ describe('OpenID Connect', () => {
     };
 
     fetchMock.mockGlobal();
+    // Routes stack and the first match wins, so drop any earlier setup
+    fetchMock.removeRoutes();
 
     fetchMock.route(
       'https://example.com/.well-known/openid-configuration',
@@ -1158,6 +1177,7 @@ describe('OpenID Connect', () => {
       const response = await performOidcCallback();
 
       assert.strictEqual(response.status, 204);
+      await assertSessionUser(response, user.id);
     });
   });
 
@@ -1402,6 +1422,7 @@ describe('OpenID Connect', () => {
       const response = await performOidcCallback();
 
       assert.strictEqual(response.status, 204);
+      await assertSessionUser(response, existingUser.id);
 
       // No duplicate account; the OIDC identity is linked to the existing user
       assert.strictEqual(
